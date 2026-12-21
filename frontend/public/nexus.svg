@@ -1,4 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
-<path fill="#ff5b25" d="M2 12Q2 9 4 8L11 4Q14 2 17 6L28 21V9L38 3V28Q38 31 36 32L29 36Q26 38 23 34L12 19V31L2 37Z"/>
-<path fill="#db3509" d="m2 11 10 8v12L2 37zm36 18-10-8V9l10-6z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">
+  <defs>
+    <linearGradient id="fold" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#d8caff"/><stop offset="1" stop-color="#8973ff"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#6354cf"/><stop offset="1" stop-color="#aba0ff"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#edge)" d="M2 8.4 11 6v23l-6.2 4A1.8 1.8 0 0 1 2 31.5Z"/>
+  <path fill="url(#edge)" transform="rotate(180 18 18)" d="M2 8.4 11 6v23l-6.2 4A1.8 1.8 0 0 1 2 31.5Z"/>
+  <path fill="url(#fold)" d="M2 8.4q0-1.7 1.5-2.6L9 2.4q2-1.2 3.7.8L34 27.6q0 1.7-1.5 2.6L27 33.6q-2 1.2-3.7-.8Z"/>
 </svg>

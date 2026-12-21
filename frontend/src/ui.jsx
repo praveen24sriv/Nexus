@@ -8,6 +8,7 @@ import {
   Check,
   EllipsisVertical,
   Clapperboard,
+  Sparkles,
   SlidersHorizontal,
   LoaderCircle,
   Heart,
@@ -143,7 +144,7 @@ export function Hero({ videos, saved, save }) {
       />
       <div className="heroText">
         <div className="featured">
-          <span />
+          <Sparkles size={15} aria-hidden="true" />
           Featured video
         </div>
         <h1>
@@ -269,7 +270,7 @@ export function Filters({ options, category, setCategory, sort, setSort }) {
       </div>
       <label className="sort">
         <SlidersHorizontal size={17} />
-        <span>{sort === "Default" ? "Filters" : sort}</span>
+        <span>{sort === "Default" ? "Sort by" : sort}</span>
         <select
           aria-label="Sort videos"
           value={sort}

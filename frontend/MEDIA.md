@@ -2,7 +2,7 @@
 
 ## Photography
 
-- [ridge](https://images.unsplash.com/photo-1469474968028-56623f02e42e)
+- [ridge](https://images.unsplash.com/photo-1519681393784-d120267933ba)
 - [tokyo](https://images.unsplash.com/photo-1540959733332-eab4deabeeaf)
 - [surf](https://images.unsplash.com/photo-1502680390469-be75c86b636f)
 - [desk](https://images.unsplash.com/photo-1497215728101-856f4ea42174)

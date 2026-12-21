@@ -150,7 +150,17 @@ function Shell({ me, authorized, updateMe, expired }) {
   const [route, setRoute] = useState(() => location.hash.slice(1) || "home");
   const [page, id] = route.split("/");
   const query = page === "search" ? safeDecode(id || "") : "";
-  const [dark, toggleDark] = useStored("dark", false);
+  const [dark, toggleDark] = useStored("night-theme", true);
+  const [scrolled, setScrolled] = useState(() => window.scrollY > 72);
+  useEffect(() => {
+    function updateWordmark() {
+      const y = window.scrollY;
+      if (y > 72 || y < 32) setScrolled(y > 72);
+    }
+    window.addEventListener("scroll", updateWordmark, { passive: true });
+    updateWordmark();
+    return () => window.removeEventListener("scroll", updateWordmark);
+  }, []);
   const [small, setSmall] = useState(false),
     [drawer, setDrawer] = useState(false);
   const [dialog, open] = useState(expired ? { kind: "Sign in" } : null);
@@ -193,8 +203,8 @@ function Shell({ me, authorized, updateMe, expired }) {
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     document.querySelector("meta[name=theme-color]").content = dark
-      ? "#131416"
-      : "#ffffff";
+      ? "#0e1019"
+      : "#f6f7fc";
   }, [dark]);
   useEffect(() => {
     function change() {
@@ -1078,7 +1088,10 @@ function Shell({ me, authorized, updateMe, expired }) {
       <a
         key={key}
         href={"#" + key}
-        onClick={() => setDrawer(false)}
+        onClick={() => {
+          setDrawer(false);
+          window.scrollTo(0, 0);
+        }}
         className={page === key ? "active" : ""}
         aria-current={page === key ? "page" : undefined}
         title={name}
@@ -1094,7 +1107,7 @@ function Shell({ me, authorized, updateMe, expired }) {
         "shell " + (small ? "compact " : "") + (drawer ? "drawer" : "")
       }
     >
-      <header>
+      <header className={scrolled ? "scrolled" : ""}>
         <div className="brand row">
           <Icon
             title="Toggle navigation"
@@ -1104,9 +1117,19 @@ function Shell({ me, authorized, updateMe, expired }) {
           >
             <Menu />
           </Icon>
-          <a href="#home" className="row">
+          <a
+            href="#home"
+            className="row"
+            aria-label="Nexus"
+            onClick={() => {
+              setDrawer(false);
+              window.scrollTo(0, 0);
+            }}
+          >
             <img src="./nexus.svg" alt="" />
-            Nexus
+            <span className="wordmark" aria-hidden="true">
+              exus
+            </span>
           </a>
         </div>
         <div className="bar row">
@@ -1131,7 +1154,9 @@ function Shell({ me, authorized, updateMe, expired }) {
               onChange={(e) => setSearch(e.target.value)}
               aria-label="Search videos and creators"
             />
-            <kbd>⌘ K</kbd>
+            <kbd>
+              {/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}
+            </kbd>
           </form>
           <div className="actions row">
             <button
