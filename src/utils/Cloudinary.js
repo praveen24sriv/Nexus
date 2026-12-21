@@ -1,43 +1,29 @@
-import { v2 as cloudinary } from 'cloudinary';
-import fs from 'fs';//file system of node (inbuilt)
+import { v2 as cloudinary } from "cloudinary";
+import { unlink } from "node:fs/promises";
 
- cloudinary.config({ 
-        cloud_name: process.env.CLOUDINARY_CLOUD_NAME, 
-        api_key: process.env.CLOUDINARY_API_KEY, 
-        api_secret: process.env.CLOUDINARY_API_SECRET
-    });
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
+  secure: true,
+});
 
-const uploadOnCloudinary = async(localFilePath)=>{
-    try {
-        if(!localFilePath) return null
-        //upload file on cloudinary
-        const response= await cloudinary.uploader.upload(localFilePath,{
-            resource_type:"auto"
-        })
-        //file uploaded successfully
-        //console.log("file is uploaded on cloudinary",response.url);
-        fs.unlinkSync(localFilePath) // remove locally saved file after upload
-        return response;
+export async function uploadOnCloudinary(localFilePath) {
+  if (!localFilePath) return null;
+  try {
+    return await cloudinary.uploader.upload(localFilePath, { resource_type: "auto" });
+  } catch {
+    return null;
+  } finally {
+    await unlink(localFilePath).catch(() => {});
+  }
+}
 
-    } catch (error) {
-        fs.unlinkSync(localFilePath) // remove locally saved file as it failed
-        return null
-    }
-};
-
-const deleteOnCloudinary = async (public_id, resource_type="image") => {
-    try {
-        if (!public_id) return null;
-
-        //delete file from cloudinary
-        const result = await cloudinary.uploader.destroy(public_id, {
-            resource_type: `${resource_type}`
-        });
-    } catch (error) {
-        return error;
-        console.log("delete on cloudinary failed", error);
-    }
-};
-
-export { uploadOnCloudinary, deleteOnCloudinary };
-
+export async function deleteOnCloudinary(publicId, resourceType = "image") {
+  if (!publicId) return;
+  try {
+    await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
+  } catch {
+    console.warn("Cloudinary cleanup failed");
+  }
+}

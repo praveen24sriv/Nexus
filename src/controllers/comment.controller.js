@@ -1,3 +1,5 @@
+import {Video} from "../models/video.model.js"
+import {Like} from "../models/like.model.js"
 import mongoose from "mongoose"
 import {Comment} from "../models/comment.model.js"
 import {ApiError} from "../utils/ApiError.js"
@@ -12,7 +14,7 @@ const getVideoComments = asyncHandler(async (req, res) => {
         throw new ApiError(404, "Video not found");
     }
 
-    const commentsAggregate = await Comment.Aggregate([
+    const commentsAggregate = Comment.aggregate([
         {
             $match:{
                 video: new mongoose.Types.ObjectId(videoId)
@@ -62,9 +64,10 @@ const getVideoComments = asyncHandler(async (req, res) => {
                 createdAt: 1,
                 likesCount: 1,
                 owner: {
+                    _id: 1,
                     username: 1,
                     fullName: 1,
-                    "avatar.url": 1
+                    avatar: 1
                 },
                 isLiked: 1
             }
@@ -163,8 +166,7 @@ const deleteComment = asyncHandler(async (req, res) => {
     await Comment.findByIdAndDelete(commentId);
 
     await Like.deleteMany({
-        comment: commentId,
-        likedBy: req.user
+        comment: commentId
     });
 
     return res

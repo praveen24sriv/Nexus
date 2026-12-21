@@ -1,8 +1,8 @@
 import { Playlist } from "../models/playlist.model.js";
 import { Video } from "../models/video.model.js";
-import ApiResponse from "../utils/ApiResponse.js";
-import ApiError from "../utils/apiError.js";
-import asyncHandler from "../utils/asyncHandler.js";
+import { ApiResponse } from "../utils/ApiResponse.js";
+import { ApiError } from "../utils/ApiError.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
 import mongoose, { isValidObjectId } from "mongoose";
 
 const createPlaylist = asyncHandler(async (req, res) => {
@@ -119,7 +119,7 @@ const addVideoToPlaylist = asyncHandler(async (req, res) => {
     }
 
     if (
-        (playlist.owner?.toString() && video.owner.toString()) !==
+        playlist.owner.toString() !==
         req.user?._id.toString()
     ) {
         throw new ApiError(400, "only owner can add video to thier playlist");
@@ -171,7 +171,7 @@ const removeVideoFromPlaylist = asyncHandler(async (req, res) => {
     }
 
     if (
-        (playlist.owner?.toString() && video.owner.toString()) !==
+        playlist.owner.toString() !==
         req.user?._id.toString()
     ) {
         throw new ApiError(
@@ -214,73 +214,17 @@ const getPlaylistById = asyncHandler(async (req, res) => {
         throw new ApiError(404, "Playlist not found");
     }
 
-    const playlistVideos = await Playlist.aggregate([
-        {
-            $match: {
-                _id: new mongoose.Types.ObjectId(playlistId)
-            }
-        },
-        {
-            $lookup: {
-                from: "videos",
-                localField: "videos",
-                foreignField: "_id",
-                as: "videos",
-            }
-        },
-        {
-            $match: {
-                "videos.isPublished": true
-            }
-        },
-        {
-            $lookup: {
-                from: "users",
-                localField: "owner",
-                foreignField: "_id",
-                as: "owner",
-            }
-        },
-        {
-            $addFields: {
-                totalVideos: {
-                    $size: "$videos"
-                },
-                totalViews: {
-                    $sum: "$videos.views"
-                },
-                owner: {
-                    $first: "$owner"
-                }
-            }
-        },
-        {
-            $project: {
-                name: 1,
-                description: 1,
-                createdAt: 1,
-                updatedAt: 1,
-                totalVideos: 1,
-                totalViews: 1,
-                videos: {
-                    _id: 1,
-                    "videoFile.url": 1,
-                    "thumbnail.url": 1,
-                    title: 1,
-                    description: 1,
-                    duration: 1,
-                    createdAt: 1,
-                    views: 1
-                },
-                owner: {
-                    username: 1,
-                    fullName: 1,
-                    "avatar.url": 1
-                }
-            }
-        }
-        
-    ]);
+    await playlist.populate({
+        path: "videos",
+        match: { isPublished: true },
+        populate: { path: "owner", select: "username fullName avatar" }
+    });
+    await playlist.populate("owner", "username fullName avatar");
+    const playlistVideos = [{
+        ...playlist.toObject(),
+        totalVideos: playlist.videos.length,
+        totalViews: playlist.videos.reduce((n, item) => n + item.views, 0),
+    }];
 
     return res
         .status(200)
@@ -305,7 +249,8 @@ const getUserPlaylists = asyncHandler(async (req, res) => {
                 from: "videos",
                 localField: "videos",
                 foreignField: "_id",
-                as: "videos"
+                as: "videos",
+                pipeline: [{ $match: { isPublished: true } }, { $project: { views: 1 } }]
             }
         },
         {
@@ -323,6 +268,7 @@ const getUserPlaylists = asyncHandler(async (req, res) => {
                 _id: 1,
                 name: 1,
                 description: 1,
+                videoIds: "$videos._id",
                 totalVideos: 1,
                 totalViews: 1,
                 updatedAt: 1

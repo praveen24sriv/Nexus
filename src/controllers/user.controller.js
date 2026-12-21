@@ -44,7 +44,7 @@ const registerUser = asyncHandler( async (req, res)=>{
     //     throw new ApiError(400,"fullname is required") 
     // }
     if(
-        [fullName,username,email,password].some((field)=>field?.trim()==="") //2nd step
+        [fullName,username,email,password].some((field)=>typeof field !== "string" || !field.trim()) //2nd step
     ){
        throw new ApiError(400,"All fields are required")
     }
@@ -56,7 +56,7 @@ const registerUser = asyncHandler( async (req, res)=>{
     if(existedUSer){ throw new ApiError(409,"Email or username already exists")}
 
     
-    const avatarLocalPath= req.files?.avatar[0]?.path;
+    const avatarLocalPath= req.files?.avatar?.[0]?.path;
     //const coverImageLocalPath= req.files?.coverImage[0]?.path; // 4th step
     let coverImageLocalPath;
     if (req.files && Array.isArray(req.files.coverImage) && req.files.coverImage.length > 0) {
@@ -72,8 +72,8 @@ const registerUser = asyncHandler( async (req, res)=>{
 
     const user = await User.create({
         fullName,
-        avatar: avatar.url,
-        coverImage :coverImage?.url || "", //checking for coverimage for safety
+        avatar: avatar.secure_url,
+        coverImage :coverImage?.secure_url || "", //checking for coverimage for safety
         email,                             // 6th Step
         password,
         username: username.toLowerCase()
@@ -108,12 +108,12 @@ const loginUser = asyncHandler( async (req,res)=>{
     const {username, email, password} = req.body //1st step
 
 
-    if(!(username || email)){                       //2nd step
+    if((typeof username !== "string" && typeof email !== "string") || typeof password !== "string"){                       //2nd step
         throw new ApiError(400,"username or email is required")
     }
 
     const user = await User.findOne({
-        $or:[{username},{email}]//3rd step
+        ...(typeof email === "string" ? {email} : {username})
     })
     if(!user){
         throw new ApiError(404,"User does not exist")
@@ -205,7 +205,7 @@ try {
             httpOnly:true,
             secure:true
         }
-        const {accessToken,newRefreshToken } =await generateAccessAndRefreshTokens(user._id)
+        const {accessToken,refreshToken:newRefreshToken } =await generateAccessAndRefreshTokens(user._id)
         return res
         .status(200)
         .cookie("accessToken",accessToken,options)
@@ -259,7 +259,7 @@ const updateAccountDetails = asyncHandler(async(req,res)=>{
                 email // 2 both ways are allowed
             }
         },{new:true}
-    ).select("-password")
+    ).select("-password -refreshToken")
 
     return res
     .status(200)
@@ -273,7 +273,7 @@ const updateUserAvatar=asyncHandler(async(req,res)=>{
     }
     const avatar = await uploadOnCloudinary(avatarLocalPath)
 
-    if(!avatar.url){
+    if(!avatar?.secure_url){
          throw new ApiError(400,"error while uploading avatar")
     }
 
@@ -281,11 +281,11 @@ const updateUserAvatar=asyncHandler(async(req,res)=>{
         req.user?._id,
         {
             $set:{
-                avatar:avatar.url
+                avatar:avatar.secure_url
             }
         },
         {new:true}
-    ).select("-password")
+    ).select("-password -refreshToken")
      
     return res
     .status(200)
@@ -301,7 +301,7 @@ const updateUserCoverImage=asyncHandler(async(req,res)=>{
     }
     const coverImage = await uploadOnCloudinary(coverImageLocalPath)
 
-    if(!coverImage.url){
+    if(!coverImage?.secure_url){
          throw new ApiError(400,"error while uploading cover image")
     }
 
@@ -309,11 +309,11 @@ const updateUserCoverImage=asyncHandler(async(req,res)=>{
         req.user?._id,
         {
             $set:{
-                coverImage:coverImage.url
+                coverImage:coverImage.secure_url
             }
         },
         {new:true}
-    ).select("-password")
+    ).select("-password -refreshToken")
 
      return res
     .status(200)
@@ -321,16 +321,16 @@ const updateUserCoverImage=asyncHandler(async(req,res)=>{
 })
 
 const getUserChannelProfile= asyncHandler(async(req,res)=>{
-    const {username} = req.params
-    if(!username?.trim()){
+    const {username, userId} = req.params
+    if(!username?.trim() && !mongoose.isObjectIdOrHexString(userId)){
         throw new ApiError(400,"username not found")
     }
     //User.find({username}) //can do 
 
     const channel= await User.aggregate([
         {
-            $match:{
-                username:username?.toLowerCase() //1st pipleine
+            $match:userId ? {_id: new mongoose.Types.ObjectId(userId)} : {
+                username:username.toLowerCase() //1st pipleine
             }
         },
         {
@@ -375,7 +375,6 @@ const getUserChannelProfile= asyncHandler(async(req,res)=>{
                 isSubscribed:1,
                 avatar:1,
                 coverImage:1,
-                email:1
             }
         }
         
@@ -408,7 +407,8 @@ const getWatchHistory = asyncHandler(async(req,res)=> {
                 localField:"watchHistory",
                 foreignField:"_id",
                 as:"watchHistory",
-                pipeline:[    // sub pipeline or nested pipeline
+                pipeline:[
+                    { $match: { isPublished: true } },
                     {
                         $lookup:{
                             from:"users",

@@ -93,15 +93,17 @@ const deleteTweet = asyncHandler(async (req, res) => {
 const getUserTweets = asyncHandler(async (req, res) => {
     const { userId } = req.params;
 
-    if (!isValidObjectId(userId)) {
+    if (userId && !isValidObjectId(userId)) {
         throw new ApiError(400, "Invalid userId");
     }
 
     const tweets = await Tweet.aggregate([{
-        $match:{
-            owner:new mongoose.Types.ObjectId(userId)
-        }
+        $match: userId ? { owner:new mongoose.Types.ObjectId(userId) } : {}
         },
+        {
+            $sort: {createdAt: -1}
+        },
+        { $limit: 100 },
         {
             $lookup:{
                 from: "users",
@@ -112,7 +114,8 @@ const getUserTweets = asyncHandler(async (req, res) => {
                     {
                          $project: {
                             username: 1,
-                            "avatar.url": 1,
+                            fullName: 1,
+                            avatar: 1,
                         },
                     }
                 ]

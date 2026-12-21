@@ -4,12 +4,12 @@ import mongooseAggregatePaginate from "mongoose-aggregate-paginate-v2";
 const videoSchema = new mongoose.Schema(
     {
         videoFile:{
-            type:String, //cloudinary url
-            required:true
+            url: { type:String, required:true },
+            public_id: String
         },
         thumbnail:{
-            type:String, //cloudinary url
-            required:true
+            url: { type:String, required:true },
+            public_id: String
         },
         title:{
             type:String,

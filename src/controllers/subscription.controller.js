@@ -1,7 +1,7 @@
 import mongoose, { isValidObjectId } from "mongoose";
-import asyncHandler from "../utils/asyncHandler.js";
-import ApiError from "../utils/ApiError.js";
-import ApiResponse from "../utils/ApiResponse.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
+import { ApiError } from "../utils/ApiError.js";
+import { ApiResponse } from "../utils/ApiResponse.js";
 import { Subscription } from "../models/subscription.model.js";
 
 const toggleSubscription = asyncHandler(async (req, res) => {
@@ -110,7 +110,7 @@ const getUserChannelSubscribers = asyncHandler(async (req, res) => {
                     _id: 1,
                     username: 1,
                     fullName: 1,
-                    "avatar.url": 1,
+                    avatar: 1,
                     subscribedToSubscriber: 1,
                     subscribersCount: 1,
                 },
@@ -152,6 +152,7 @@ const getSubscribedChannels = asyncHandler(async (req, res) => {
                             localField: "_id",
                             foreignField: "owner",
                             as: "videos",
+                            pipeline: [{ $match: { isPublished: true } }, { $sort: { createdAt: -1 } }, { $limit: 1 }],
                         },
                     },
                     {
@@ -174,7 +175,7 @@ const getSubscribedChannels = asyncHandler(async (req, res) => {
                     _id: 1,
                     username: 1,
                     fullName: 1,
-                    "avatar.url": 1,
+                    avatar: 1,
                     latestVideo: {
                         _id: 1,
                         "videoFile.url": 1,

@@ -113,6 +113,7 @@ const getLikedVideos = asyncHandler(async (req, res) => {
                 foreignField: "_id",
                 as: "likedVideo",
                 pipeline: [
+                    { $match: { isPublished: true } },
                     {
                         $lookup: {
                             from: "users",
@@ -150,9 +151,10 @@ const getLikedVideos = asyncHandler(async (req, res) => {
                     createdAt: 1,
                     isPublished: 1,
                     ownerDetails: {
+                        _id: 1,
                         username: 1,
                         fullName: 1,
-                        "avatar.url": 1,
+                        avatar: 1,
                     },
                 },
             },

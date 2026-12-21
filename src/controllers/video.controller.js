@@ -1,37 +1,26 @@
-import asyncHandler from "../utils/asyncHandler.js";
-import ApiError from "../utils/apiError.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
+import { ApiError } from "../utils/ApiError.js";
 import { Video } from "../models/video.model.js";
 import { User } from "../models/user.model.js";
 import { Comment } from "../models/comment.model.js";
 import {
     uploadOnCloudinary,
     deleteOnCloudinary
-} from "../utils/cloudinary.js";
-import ApiResponse from "../utils/ApiResponse.js";
+} from "../utils/Cloudinary.js";
+import { ApiResponse } from "../utils/ApiResponse.js";
 import mongoose, { isValidObjectId } from "mongoose";
 import { Like } from "../models/like.model.js";
 
 // get all videos based on query, sort, pagination
 const getAllVideos = asyncHandler(async (req, res) => {
     const { page = 1, limit = 10, query, sortBy, sortType, userId } = req.query;
-    console.log(userId);
     const pipeline = [];
-
-    // for using Full Text based search u need to create a search index in mongoDB atlas
-    // you can include field mapppings in search index eg.title, description, as well
-    // Field mappings specify which fields within your documents should be indexed for text search.
-    // this helps in searching only in title, desc providing faster search results
-    // here the name of search index is 'search-videos'
     if (query) {
-        pipeline.push({
-            $search: {
-                index: "search-videos",
-                text: {
-                    query: query,
-                    path: ["title", "description"] //search only on title, desc
-                }
-            }
-        });
+        // Literal substring search also works on standalone MongoDB.
+        const term = String(query).slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const contains = { $regex: term, $options: "i" };
+        const creators = await User.find({ $or: [{ fullName: contains }, { username: contains }] }).distinct("_id");
+        pipeline.push({ $match: { $or: [{ title: contains }, { description: contains }, { owner: { $in: creators } }] } });
     }
 
     if (userId) {
@@ -51,7 +40,7 @@ const getAllVideos = asyncHandler(async (req, res) => {
 
     //sortBy can be views, createdAt, duration
     //sortType can be ascending(1) or descending(-1)
-    if (sortBy && sortType) {
+    if (["views", "duration", "createdAt"].includes(sortBy) && sortType) {
         pipeline.push({
             $sort: {
                 [sortBy]: sortType === "asc" ? 1 : -1
@@ -72,7 +61,8 @@ const getAllVideos = asyncHandler(async (req, res) => {
                     {
                         $project: {
                             username: 1,
-                            "avatar.url": 1
+                            fullName: 1,
+                            avatar: 1
                         }
                     }
                 ]
@@ -87,7 +77,7 @@ const getAllVideos = asyncHandler(async (req, res) => {
 
     const options = {
         page: parseInt(page, 10),
-        limit: parseInt(limit, 10)
+        limit: Math.min(60, Math.max(1, parseInt(limit, 10) || 10))
     };
 
     const video = await Video.aggregatePaginate(videoAggregate, options);
@@ -105,8 +95,8 @@ const publishAVideo = asyncHandler(async (req, res) => {
         throw new ApiError(400, "All fields are required");
     }
 
-    const videoFileLocalPath = req.files?.videoFile[0].path;
-    const thumbnailLocalPath = req.files?.thumbnail[0].path;
+    const videoFileLocalPath = req.files?.videoFile?.[0]?.path;
+    const thumbnailLocalPath = req.files?.thumbnail?.[0]?.path;
 
     if (!videoFileLocalPath) {
         throw new ApiError(400, "videoFileLocalPath is required");
@@ -119,11 +109,11 @@ const publishAVideo = asyncHandler(async (req, res) => {
     const videoFile = await uploadOnCloudinary(videoFileLocalPath);
     const thumbnail = await uploadOnCloudinary(thumbnailLocalPath);
 
-    if (!videoFile) {
+    if (!videoFile?.secure_url || !videoFile.duration) {
         throw new ApiError(400, "Video file not found");
     }
 
-    if (!thumbnail) {
+    if (!thumbnail?.secure_url) {
         throw new ApiError(400, "Thumbnail not found");
     }
 
@@ -132,11 +122,11 @@ const publishAVideo = asyncHandler(async (req, res) => {
         description,
         duration: videoFile.duration,
         videoFile: {
-            url: videoFile.url,
+            url: videoFile.secure_url,
             public_id: videoFile.public_id
         },
         thumbnail: {
-            url: thumbnail.url,
+            url: thumbnail.secure_url,
             public_id: thumbnail.public_id
         },
         owner: req.user?._id,
@@ -168,7 +158,8 @@ const getVideoById = asyncHandler(async (req, res) => {
     const video = await Video.aggregate([
         {
             $match: {
-                _id: new mongoose.Types.ObjectId(videoId)
+                _id: new mongoose.Types.ObjectId(videoId),
+                $or: [{ isPublished: true }, { owner: req.user._id }]
             }
         },
         {
@@ -216,7 +207,8 @@ const getVideoById = asyncHandler(async (req, res) => {
                     {
                         $project: {
                             username: 1,
-                            "avatar.url": 1,
+                            fullName: 1,
+                            avatar: 1,
                             subscribersCount: 1,
                             isSubscribed: 1
                         }
@@ -244,6 +236,7 @@ const getVideoById = asyncHandler(async (req, res) => {
         {
             $project: {
                 "videoFile.url": 1,
+                "thumbnail.url": 1,
                 title: 1,
                 description: 1,
                 views: 1,
@@ -257,8 +250,8 @@ const getVideoById = asyncHandler(async (req, res) => {
         }
     ]);
 
-    if (!video) {
-        throw new ApiError(500, "failed to fetch video");
+    if (!video.length) {
+        throw new ApiError(404, "Video unavailable");
     }
 
     // increment view if video fetched successfully
@@ -319,7 +312,7 @@ const updateVideo = asyncHandler(async (req, res) => {
 
     const thumbnail = await uploadOnCloudinary(thumbnailLocalPath);
 
-    if (!thumbnail) {
+    if (!thumbnail?.secure_url) {
         throw new ApiError(400, "thumbnail not found");
     }
 
@@ -331,7 +324,7 @@ const updateVideo = asyncHandler(async (req, res) => {
                 description,
                 thumbnail: {
                     public_id: thumbnail.public_id,
-                    url: thumbnail.url
+                    url: thumbnail.secure_url
                 }
             }
         },

@@ -1,7 +1,7 @@
 class ApiError extends Error {
     constructor(
-        message = "something went wrong",
         statusCode,
+        message = "Something went wrong",
         errors =[],
         stack=""
     ) {
